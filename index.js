@@ -178,13 +178,21 @@ function buildMessages(data) {
 async function handleEvent(event) {
   if (event.type !== "message" || event.message.type !== "text") return;
   const userId = event.source.userId ?? event.source.groupId ?? "anon";
+  // Trong nhóm: chỉ trả lời khi khách tag (@) bot. Chat 1-1 thì trả lời bình thường.
+  const mentionees = event.message.mention?.mentionees ?? [];
+  if (event.source.type !== "user" && !mentionees.some((m) => m.isSelf)) return;
+  let text = event.message.text;
+  for (const m of [...mentionees].filter((m) => m.isSelf).sort((a, b) => b.index - a.index)) {
+    text = text.slice(0, m.index) + text.slice(m.index + m.length); // bỏ chữ @tên bot
+  }
+  text = text.trim() || "Xin chào";
   // Hiện dấu "đang soạn tin" cho khách trong lúc chờ Gemini (chỉ chat 1-1)
   if (event.source.type === "user") {
     line.showLoadingAnimation({ chatId: userId, loadingSeconds: 30 }).catch(() => {});
   }
   let messages;
   try {
-    messages = buildMessages(await askGemini(userId, event.message.text));
+    messages = buildMessages(await askGemini(userId, text));
   } catch (err) {
     messages = [{ type: "text", text: "Dạ xin lỗi, hệ thống đang bận. Anh/chị vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ." }];
   }
