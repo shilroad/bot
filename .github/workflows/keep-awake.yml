@@ -1,0 +1,10 @@
+name: Giu bot luon thuc
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -s -m 90 https://bot-8d22.onrender.com/ || true
