@@ -10,7 +10,7 @@ const {
   LINE_CHANNEL_ACCESS_TOKEN,
   GEMINI_API_KEY,
   // Model chính + các model dự phòng khi Gemini báo quá tải (cách nhau bằng dấu phẩy)
-  GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash",
+  GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.1-flash-lite,gemini-3.8-flash",
   PORT = 3000,
 } = process.env;
 
@@ -68,35 +68,43 @@ const MAX_TURNS = 10;
 
 const MODELS = GEMINI_MODELS.split(",").map((m) => m.trim()).filter(Boolean);
 
-// Thử lần lượt từng model; model nào lỗi/quá tải/quá 20 giây thì chuyển model sau
+// Thử lần lượt từng model, tối đa 3 vòng trong 45 giây (Gemini hay quá tải tạm thời).
+// Model nào lỗi/quá tải/quá 15 giây thì chuyển model sau; hết 1 vòng thì nghỉ một chút rồi thử lại.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function generate(contents) {
   let lastErr;
-  for (const model of MODELS) {
-    const started = Date.now();
-    try {
-      const res = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_PROMPT,
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseJsonSchema: SCHEMA,
-          thinkingConfig: { thinkingLevel: model.includes("lite") ? "minimal" : "low" },
-          abortSignal: AbortSignal.timeout(20000),
-        },
-      });
-      console.log(`Gemini ${model} trả lời sau ${Date.now() - started}ms`);
-      const data = JSON.parse(res.text ?? "{}");
-      return {
-        loiNhan: String(data.loiNhan ?? "").trim(),
-        hienTong: Boolean(data.hienTong),
-        items: Array.isArray(data.items) ? data.items.filter((i) => i && i.ten) : [],
-      };
-    } catch (err) {
-      lastErr = err;
-      console.error(`Lỗi Gemini ${model} sau ${Date.now() - started}ms:`, err?.message ?? err);
+  const deadline = Date.now() + 45000;
+  for (let round = 0; round < 3; round++) {
+    for (const model of MODELS) {
+      const remaining = deadline - Date.now();
+      if (remaining < 3000) throw lastErr ?? new Error("Hết thời gian chờ Gemini");
+      const started = Date.now();
+      try {
+        const res = await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: SYSTEM_PROMPT,
+            temperature: 0.2,
+            responseMimeType: "application/json",
+            responseJsonSchema: SCHEMA,
+            thinkingConfig: { thinkingLevel: model.includes("lite") ? "minimal" : "low" },
+            abortSignal: AbortSignal.timeout(Math.min(15000, remaining)),
+          },
+        });
+        console.log(`Gemini ${model} trả lời sau ${Date.now() - started}ms (vòng ${round + 1})`);
+        const data = JSON.parse(res.text ?? "{}");
+        return {
+          loiNhan: String(data.loiNhan ?? "").trim(),
+          hienTong: Boolean(data.hienTong),
+          items: Array.isArray(data.items) ? data.items.filter((i) => i && i.ten) : [],
+        };
+      } catch (err) {
+        lastErr = err;
+        console.error(`Lỗi Gemini ${model} sau ${Date.now() - started}ms (vòng ${round + 1}):`, String(err?.message ?? err).slice(0, 200));
+      }
     }
+    await sleep(2000 * (round + 1));
   }
   throw lastErr;
 }
