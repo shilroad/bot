@@ -24,7 +24,40 @@ for (const [k, v] of Object.entries({ LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_T
 // Bảng giá và lời dặn cho bot: sửa 2 file này là bot đổi cách trả lời
 const BANG_GIA = readFileSync(new URL("./bang-gia.md", import.meta.url), "utf8");
 const LOI_DAN = readFileSync(new URL("./loi-dan-bot.md", import.meta.url), "utf8");
-const SYSTEM_PROMPT = `${LOI_DAN}\n\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
+const DINH_DANG = `
+===== CÁCH TRẢ KẾT QUẢ =====
+Luôn trả về JSON đúng mẫu:
+- "items": các món khách muốn báo giá, mỗi món gồm ten (tên đúng như bảng giá), donVi, soLuong (số), donGia (số, đồng).
+  Khách không nói số lượng thì soLuong = 1. Khách hỏi theo cuộn dây thì đổi ra mét (1 cuộn = 100 mét).
+  Nếu chỉ chào hỏi, hỏi chung, hoặc món không có trong bảng giá thì để items rỗng.
+- "hienTong": true nếu các món là đơn hàng khách muốn mua (cộng tổng). false nếu đó là các lựa chọn
+  khác nhau để khách chọn (ví dụ CB 32A của LS và Pana), khi đó không cộng tổng.
+- "loiNhan": lời nhắn ngắn gọn 1-3 câu cho khách. KHÔNG liệt kê lại tên món và giá trong loiNhan,
+  vì bảng giá đã hiện đủ. Dùng loiNhan để chào, hỏi lại, xin thông tin đặt hàng, hoặc báo món không có.
+`;
+const SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    loiNhan: { type: "string" },
+    hienTong: { type: "boolean" },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          ten: { type: "string" },
+          donVi: { type: "string" },
+          soLuong: { type: "number" },
+          donGia: { type: "number" },
+        },
+        required: ["ten", "donVi", "soLuong", "donGia"],
+      },
+    },
+  },
+  required: ["loiNhan", "hienTong", "items"],
+};
 
 const line = new messagingApi.MessagingApiClient({ channelAccessToken: LINE_CHANNEL_ACCESS_TOKEN });
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
@@ -46,13 +79,20 @@ async function generate(contents) {
         contents,
         config: {
           systemInstruction: SYSTEM_PROMPT,
-          temperature: 0.3,
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          responseJsonSchema: SCHEMA,
           thinkingConfig: { thinkingLevel: model.includes("lite") ? "minimal" : "low" },
           abortSignal: AbortSignal.timeout(20000),
         },
       });
       console.log(`Gemini ${model} trả lời sau ${Date.now() - started}ms`);
-      return res.text ?? "";
+      const data = JSON.parse(res.text ?? "{}");
+      return {
+        loiNhan: String(data.loiNhan ?? "").trim(),
+        hienTong: Boolean(data.hienTong),
+        items: Array.isArray(data.items) ? data.items.filter((i) => i && i.ten) : [],
+      };
     } catch (err) {
       lastErr = err;
       console.error(`Lỗi Gemini ${model} sau ${Date.now() - started}ms:`, err?.message ?? err);
@@ -64,16 +104,75 @@ async function generate(contents) {
 async function askGemini(userId, text) {
   const turns = history.get(userId) ?? [];
   turns.push({ role: "user", parts: [{ text }] });
-  let answer;
+  let data;
   try {
-    answer = (await generate(turns)).trim() || "Dạ, Ý Ngọc sẽ phản hồi bạn sớm nhất ạ.";
+    data = await generate(turns);
   } catch (err) {
     turns.pop(); // bỏ câu hỏi lỗi khỏi lịch sử
     throw err;
   }
-  turns.push({ role: "model", parts: [{ text: answer }] });
+  turns.push({ role: "model", parts: [{ text: JSON.stringify(data) }] });
   history.set(userId, turns.slice(-MAX_TURNS * 2));
-  return answer;
+  return data;
+}
+
+// ===== Vẽ bảng báo giá (LINE Flex Message) =====
+const vnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")}đ`;
+const soLuongText = (q) => String(Math.round(q * 100) / 100).replace(".", ",");
+const txt = (text, opts = {}) => ({ type: "text", text: String(text) || " ", size: "xs", wrap: true, ...opts });
+
+function buildQuote({ items, hienTong, loiNhan }) {
+  const shown = items.slice(0, 40);
+  const tien = (it) => (Number(it.soLuong) || 0) * (Number(it.donGia) || 0);
+  const rows = shown.map((it, i) => ({
+    type: "box",
+    layout: "vertical",
+    paddingTop: "8px",
+    contents: [
+      txt(`${i + 1}. ${it.ten}`, { weight: "bold", color: "#222222" }),
+      {
+        type: "box",
+        layout: "horizontal",
+        contents: [
+          txt(`${soLuongText(Number(it.soLuong) || 0)} ${it.donVi} x ${vnd(it.donGia)}`, { color: "#666666", flex: 3 }),
+          txt(hienTong ? vnd(tien(it)) : " ", { align: "end", color: "#222222", flex: 2 }),
+        ],
+      },
+    ],
+  }));
+  const tong = shown.reduce((s, it) => s + tien(it), 0);
+  const body = [
+    txt("BÁO GIÁ VẬT TƯ", { size: "md", weight: "bold", color: "#1B5E20" }),
+    txt("Ý Ngọc", { color: "#888888" }),
+    { type: "separator", margin: "md" },
+    ...rows,
+  ];
+  if (hienTong) {
+    body.push({ type: "separator", margin: "md" });
+    body.push({
+      type: "box",
+      layout: "horizontal",
+      margin: "md",
+      contents: [
+        txt("TỔNG CỘNG", { size: "sm", weight: "bold", flex: 3 }),
+        txt(vnd(tong), { size: "sm", weight: "bold", align: "end", color: "#C62828", flex: 3 }),
+      ],
+    });
+  }
+  if (loiNhan) {
+    body.push({ type: "separator", margin: "md" });
+    body.push(txt(loiNhan, { color: "#444444", margin: "md" }));
+  }
+  return {
+    type: "flex",
+    altText: hienTong ? `Báo giá Ý Ngọc: tổng ${vnd(tong)}` : "Báo giá Ý Ngọc",
+    contents: { type: "bubble", size: "mega", body: { type: "box", layout: "vertical", contents: body } },
+  };
+}
+
+function buildMessages(data) {
+  if (data.items.length) return [buildQuote(data)];
+  return [{ type: "text", text: (data.loiNhan || "Dạ, Ý Ngọc sẽ phản hồi anh/chị sớm nhất ạ.").slice(0, 4900) }];
 }
 
 async function handleEvent(event) {
@@ -83,17 +182,13 @@ async function handleEvent(event) {
   if (event.source.type === "user") {
     line.showLoadingAnimation({ chatId: userId, loadingSeconds: 30 }).catch(() => {});
   }
-  let answer;
+  let messages;
   try {
-    answer = await askGemini(userId, event.message.text);
+    messages = buildMessages(await askGemini(userId, event.message.text));
   } catch (err) {
-    answer = "Dạ xin lỗi, hệ thống đang bận. Bạn vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ.";
+    messages = [{ type: "text", text: "Dạ xin lỗi, hệ thống đang bận. Anh/chị vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ." }];
   }
-  // LINE giới hạn 5000 ký tự mỗi tin
-  await line.replyMessage({
-    replyToken: event.replyToken,
-    messages: [{ type: "text", text: answer.slice(0, 4900) }],
-  });
+  await line.replyMessage({ replyToken: event.replyToken, messages });
 }
 
 const app = express();
