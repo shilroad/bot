@@ -402,7 +402,7 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 410 | Đuôi đèn chống nước | cái | 25.000đ |
 | 411 | Chóa nhựa | cái | 35.000đ |
 | 412 | Mặt bít trơn sino | cái | 15.000đ |
-| 413 | Cadivi 2x2.5 | mét | 33.000đ |
+| 413 | Dây điện Cadivi 2x2.5 | mét | 31.000đ |
 | 414 | Dây đèn trang trí 15m | sợi | 280.000đ |
 | 415 | Quạt HAICHI 750 | bộ | 1.850.000đ |
 | 416 | Rơ le nhiệt LS 40A | cái | 390.000đ |
