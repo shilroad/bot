@@ -24,6 +24,14 @@ for (const [k, v] of Object.entries({ LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_T
 // Bảng giá và lời dặn cho bot: sửa 2 file này là bot đổi cách trả lời
 const BANG_GIA = readFileSync(new URL("./bang-gia.md", import.meta.url), "utf8");
 const LOI_DAN = readFileSync(new URL("./loi-dan-bot.md", import.meta.url), "utf8");
+// Danh sách siêu thị: mỗi dòng "mã-tên", ví dụ "9829-AK_KHH_DKH - 94 Lý Tự Trọng"
+const SIEU_THI = new Map(
+  readFileSync(new URL("./sieu-thi.md", import.meta.url), "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /^\d+/.test(l))
+    .map((l) => [l.match(/^\d+/)[0], l])
+);
 const DINH_DANG = `
 ===== CÁCH TRẢ KẾT QUẢ =====
 Luôn trả về JSON đúng mẫu:
@@ -58,6 +66,22 @@ const SCHEMA = {
   },
   required: ["loiNhan", "hienTong", "items"],
 };
+
+// Tìm mã siêu thị trong tin nhắn. Tránh nhầm với số lượng (vd "200 mét").
+const DON_VI = /^\s*(m|mét|met|cuộn|cuon|cái|cai|bộ|bo|cây|cay|hộp|hop|chai|kg|bóng|bong|tấm|tam|sợi|soi|bịch|bich|cặp|cap|con|lít|lit|x)(?!\p{L})/iu;
+function timSieuThi(text) {
+  const coTuKhoa = /(^|[^\p{L}])(mã|ma|st|siêu thị|sieu thi|sthi)(?!\p{L})/iu.test(text);
+  const chiCoSo = /^\s*\d+\s*(-.*)?$/.test(text);
+  for (const m of text.matchAll(/\d+/g)) {
+    const ma = m[0];
+    if (!SIEU_THI.has(ma)) continue;
+    const sau = text.slice(m.index + ma.length);
+    if (/^[.,]\d/.test(sau)) continue; // số thập phân
+    if (coTuKhoa || chiCoSo || (ma.length >= 4 && !DON_VI.test(sau))) return SIEU_THI.get(ma);
+  }
+  return null;
+}
+const sieuThiCuaKhach = new Map(); // nhớ siêu thị khách đã nhập gần nhất
 
 const line = new messagingApi.MessagingApiClient({ channelAccessToken: LINE_CHANNEL_ACCESS_TOKEN });
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
@@ -129,7 +153,7 @@ const vnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")}đ`;
 const soLuongText = (q) => String(Math.round(q * 100) / 100).replace(".", ",");
 const txt = (text, opts = {}) => ({ type: "text", text: String(text) || " ", size: "xs", wrap: true, ...opts });
 
-function buildQuote({ items, hienTong, loiNhan }) {
+function buildQuote({ items, hienTong, loiNhan, sieuThi }) {
   const shown = items.slice(0, 40);
   const tien = (it) => (Number(it.soLuong) || 0) * (Number(it.donGia) || 0);
   const rows = shown.map((it, i) => ({
@@ -152,6 +176,7 @@ function buildQuote({ items, hienTong, loiNhan }) {
   const body = [
     txt("BÁO GIÁ VẬT TƯ", { size: "md", weight: "bold", color: "#1B5E20" }),
     txt("Ý Ngọc", { color: "#888888" }),
+    ...(sieuThi ? [txt(`Siêu thị: ${sieuThi}`, { weight: "bold", color: "#1565C0", margin: "sm" })] : []),
     { type: "separator", margin: "md" },
     ...rows,
   ];
@@ -180,7 +205,8 @@ function buildQuote({ items, hienTong, loiNhan }) {
 
 function buildMessages(data) {
   if (data.items.length) return [buildQuote(data)];
-  return [{ type: "text", text: (data.loiNhan || "Dạ, Ý Ngọc sẽ phản hồi anh/chị sớm nhất ạ.").slice(0, 4900) }];
+  const loi = data.loiNhan || "Dạ, Ý Ngọc sẽ phản hồi anh/chị sớm nhất ạ.";
+  return [{ type: "text", text: (data.sieuThi ? `Siêu thị: ${data.sieuThi}\n${loi}` : loi).slice(0, 4900) }];
 }
 
 async function handleEvent(event) {
@@ -194,13 +220,18 @@ async function handleEvent(event) {
     text = text.slice(0, m.index) + text.slice(m.index + m.length); // bỏ chữ @tên bot
   }
   text = text.trim() || "Xin chào";
+  // Khách nhập mã siêu thị: tự gắn "mã - tên siêu thị" và nhớ cho các tin sau
+  const stMoi = timSieuThi(text);
+  if (stMoi) sieuThiCuaKhach.set(userId, stMoi);
+  const sieuThi = sieuThiCuaKhach.get(userId) ?? null;
+  const textChoGemini = sieuThi ? `[Siêu thị của khách: ${sieuThi}]\n${text}` : text;
   // Hiện dấu "đang soạn tin" cho khách trong lúc chờ Gemini (chỉ chat 1-1)
   if (event.source.type === "user") {
     line.showLoadingAnimation({ chatId: userId, loadingSeconds: 30 }).catch(() => {});
   }
   let messages;
   try {
-    messages = buildMessages(await askGemini(userId, text));
+    messages = buildMessages({ ...(await askGemini(userId, textChoGemini)), sieuThi });
   } catch (err) {
     messages = [{ type: "text", text: "Dạ xin lỗi, hệ thống đang bận. Anh/chị vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ." }];
   }

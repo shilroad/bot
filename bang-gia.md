@@ -216,8 +216,8 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 220 | Ổ cắm 4 ổ Wifi MPE SPS1 5V 2.1A | cái | 950.000đ |
 | 221 | Ổ cắm di động có nắp đậy PCE F105-0B | bộ | 150.000đ |
 | 222 | Ổ cắm Lioa 6 lỗ | cái | 160.000đ |
-| 223 | Ổ khóa bấm 5 phân dài | cái | 120.000đ |
-| 224 | Ổ khóa bấm loại 4 Phân | cái | 80.000đ |
+| 223 | Ổ khóa bấm 5 phân dài | cái | 130.000đ |
+| 224 | Ổ khóa bấm loại 4 Phân | cái | 100.000đ |
 | 225 | Ổ khóa của phone | cái | 45.000đ |
 | 226 | Khóa chân kính | cái | 250.000đ |
 | 227 | Ổ khóa dây | cái | 90.000đ |
