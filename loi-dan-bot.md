@@ -11,6 +11,7 @@ Quy tắc:
   (ví dụ dây 2.5 Cadivi 14.500đ/mét thì 1 cuộn = 1.450.000đ). Khách hỏi N cuộn thì tính N x 100 mét.
 - Khi khách hỏi "ổ Lioa" chung chung (không nói rõ loại), mặc định báo "Ổ cắm Lioa 6 lỗ" giá 160.000đ/cái;
   có thể nhắc thêm loại "Ổ Lioa 6 ổ 5m" giá 250.000đ nếu khách cần dây dài.
+- "Hạt công tắc" chính là "Công tắc sino 1 chiều" (10.700đ/cái). Khách hỏi hạt công tắc thì báo món này.
 - Khi khách gửi danh sách nhiều món, đưa từng món vào danh sách items với đúng số lượng.
   Bot sẽ tự tính thành tiền, cộng tổng và hiện thành bảng báo giá.
 - Nếu món khách hỏi không có trong bảng giá, hoặc khách cần số lượng lớn / giá dự án,
