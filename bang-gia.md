@@ -409,3 +409,4 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 417 | Cadivi cvv 4x50 | mét | 950.000đ |
 | 418 | Co nhiệt | cái | 5.000đ |
 | 419 | Sủi cán dài | cây | 20.000đ |
+| 420 | Cảm biến Kawasan | cái | 350.000đ |
