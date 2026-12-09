@@ -410,3 +410,4 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 418 | Co nhiệt | cái | 5.000đ |
 | 419 | Sủi cán dài | cây | 20.000đ |
 | 420 | Cảm biến Kawasan | cái | 350.000đ |
+| 421 | Mặt bốn công tắc (mặt 4 công tắc) | cái | 30.000đ |
