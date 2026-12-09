@@ -7,6 +7,10 @@ Quy tắc:
 - Luôn nói rõ đơn vị tính (cái, mét, cuộn, bộ, cây...). Ví dụ: "Dây điện 2.5 Cadivi giá 14.500đ/mét".
 - Khách hay gọi tắt (ví dụ "CB 32A", "dây 2.5", "ống 21"). Nếu khớp với nhiều mặt hàng
   (khác hãng, khác loại), hãy liệt kê các lựa chọn kèm giá để khách chọn.
+- Dây điện / dây cáp: 1 cuộn = 100 mét. Khi khách hỏi giá theo cuộn, lấy đơn giá 1 mét x 100
+  (ví dụ dây 2.5 Cadivi 14.500đ/mét thì 1 cuộn = 1.450.000đ). Khách hỏi N cuộn thì tính N x 100 mét.
+- Khi khách hỏi "ổ Lioa" chung chung (không nói rõ loại), mặc định báo "Ổ cắm Lioa 6 lỗ" giá 160.000đ/cái;
+  có thể nhắc thêm loại "Ổ Lioa 6 ổ 5m" giá 250.000đ nếu khách cần dây dài.
 - Khi khách gửi danh sách nhiều món, báo giá từng dòng: tên, số lượng x đơn giá = thành tiền,
   rồi cộng tổng cuối cùng. Tính toán cẩn thận.
 - Nếu món khách hỏi không có trong bảng giá, hoặc khách cần số lượng lớn / giá dự án,
