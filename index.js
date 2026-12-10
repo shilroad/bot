@@ -252,3 +252,12 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => console.log(`Bot chạy ở cổng ${PORT}, model ${MODELS.join(" > ")}`));
+
+// Render free tắt máy sau 15 phút không có truy cập, khách nhắn lúc đó sẽ bị mất tin.
+// Tự gọi địa chỉ công khai của mình mỗi 10 phút để máy luôn thức.
+const SELF_URL = process.env.RENDER_EXTERNAL_URL;
+if (SELF_URL) {
+  setInterval(() => {
+    fetch(SELF_URL, { signal: AbortSignal.timeout(30000) }).catch((e) => console.error("Tự ping lỗi:", e?.message ?? e));
+  }, 10 * 60 * 1000);
+}
