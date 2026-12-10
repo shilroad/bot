@@ -396,7 +396,7 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 404 | Dây mạng cat 6 nacoco | mét | 20.000đ |
 | 405 | Cadivi cvv 2x2.5 | mét | 33.000đ |
 | 406 | Ống xoắn cam 49 | mét | 25.000đ |
-| 407 | Sơn dầu hủ 1kg (sơn dầu 1 kg) | hủ | 186.000đ |
+| 407 | Sơn dầu hủ 1kg (sơn dầu 1 kg) | hủ | 190.000đ |
 | 408 | Phao cơ onpas 27 | cái | 350.000đ |
 | 409 | Tủ điện 36 line sino | cái | 1.050.000đ |
 | 410 | Đuôi đèn chống nước | cái | 25.000đ |
