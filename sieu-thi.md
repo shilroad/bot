@@ -400,3 +400,4 @@
 28443 - AVK_HCM_APH - KDC Viet Sing
 36121-BHX_HCM_TDH-Thái Hoà
 31396 - BHX_HCM_DAN - 33A Nguyễn Du
+36531-Kho CN Bến Cát
