@@ -37,15 +37,18 @@ const DINH_DANG = `
 ===== CÁCH TRẢ KẾT QUẢ =====
 Luôn trả về JSON đúng mẫu:
 - "items": các món khách muốn báo giá, mỗi món gồm ten (tên đúng như bảng giá), donVi, soLuong (số), donGia (số, đồng).
+  Mỗi món có thêm ghiChu: nội dung sửa chữa / mục đích khách ghi riêng cho món đó, thường nằm trong ngoặc
+  hoặc sau dấu hai chấm (vd "Dây 2x30: 20m (setup even)" thì ghiChu = "setup even"; "silicon: 1 chai (chống dột)"
+  thì ghiChu = "chống dột"). Chép đúng ý khách, gọn gàng. Món nào khách không ghi thì ghiChu = "".
   Khách không nói số lượng thì soLuong = 1. Khách hỏi theo cuộn dây thì đổi ra mét (1 cuộn = 100 mét).
   Nếu chỉ chào hỏi, hỏi chung, hoặc món không có trong bảng giá thì để items rỗng.
 - "hienTong": true nếu các món là đơn hàng khách muốn mua (cộng tổng). false nếu đó là các lựa chọn
   khác nhau để khách chọn (ví dụ CB 32A của LS và Pana), khi đó không cộng tổng.
 - "loiNhan": lời nhắn ngắn gọn 1-3 câu cho khách. KHÔNG liệt kê lại tên món và giá trong loiNhan,
   vì bảng giá đã hiện đủ. Dùng loiNhan để chào, hỏi lại, xin thông tin đặt hàng, hoặc báo món không có.
-- "noiDungSuaChua": nếu khách có ghi nội dung sửa chữa / hạng mục công việc (vd "sửa ổ cắm quầy thu ngân",
-  "thay đèn kho", "đi lại dây điện phòng máy") thì chép lại gọn gàng, đúng ý khách, mỗi việc một dòng
-  bắt đầu bằng "• ". Không chép tên món hàng, số lượng, mã/tên siêu thị. Nếu trong cuộc trò chuyện trước khách
+- "noiDungSuaChua": CHỈ dùng cho nội dung sửa chữa chung của cả đơn, không gắn với món nào (vd khách ghi riêng
+  một dòng "sửa ổ cắm quầy thu ngân"). Nội dung đã ghi vào ghiChu của từng món thì KHÔNG chép lại ở đây.
+  Có thì chép gọn gàng, mỗi việc một dòng bắt đầu bằng "• ". Không chép tên món hàng, số lượng, mã/tên siêu thị. Nếu trong cuộc trò chuyện trước khách
   đã ghi nội dung sửa chữa cho cùng đơn này thì giữ lại. Không có thì để chuỗi rỗng.
 `;
 const SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
@@ -65,6 +68,7 @@ const SCHEMA = {
           donVi: { type: "string" },
           soLuong: { type: "number" },
           donGia: { type: "number" },
+          ghiChu: { type: "string" },
         },
         required: ["ten", "donVi", "soLuong", "donGia"],
       },
@@ -197,6 +201,9 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua, nhanVie
           txt(hienTong ? vnd(tien(it)) : " ", { align: "end", color: "#222222", flex: 2 }),
         ],
       },
+      ...(String(it.ghiChu ?? "").trim()
+        ? [txt(`🔧 ${String(it.ghiChu).trim().slice(0, 200)}`, { color: "#E65100", style: "italic", margin: "xs" })]
+        : []),
     ],
   }));
   const tong = shown.reduce((s, it) => s + tien(it), 0);
