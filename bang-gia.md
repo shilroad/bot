@@ -89,9 +89,9 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 86 | Dây điện 8.0 Cadivi | mét | 46.000đ |
 | 87 | Dây Điện 10 Cadivi | mét | 55.000đ |
 | 88 | Dây điện 16.0 Cadivi | mét | 83.000đ |
-| 89 | Dây điện đôi 2 x 16 Cadivi | mét | 7.000đ |
-| 90 | Dây điện đôi 2 x 24 Cadivi | mét | 10.000đ |
-| 92 | Dây điện đôi 2 x 30 Cadivi | mét | 18.000đ |
+| 89 | Dây điện đôi 2x0.5 (2 x 16) Cadivi | mét | 7.000đ |
+| 90 | Dây điện đôi 2x0.75 (2 x 24) Cadivi | mét | 10.000đ |
+| 92 | Dây điện đôi 2x1.5 (2 x 30) Cadivi | mét | 18.000đ |
 | 93 | Dây rút 2,5T | bịch | 17.250đ |
 | 94 | Dây rút 2T | bịch | 10.350đ |
 | 95 | Dây rút 3 tấc | bịch | 25.000đ |
@@ -402,7 +402,7 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 410 | Đuôi đèn chống nước | cái | 25.000đ |
 | 411 | Chóa nhựa | cái | 35.000đ |
 | 412 | Mặt bít trơn sino | cái | 15.000đ |
-| 413 | Dây điện Cadivi 2x2.5 | mét | 31.000đ |
+| 413 | Dây điện đôi Cadivi 2x2.5 (2 x 32) | mét | 31.000đ |
 | 414 | Dây đèn trang trí 15m | sợi | 280.000đ |
 | 415 | Quạt HAICHI 750 | bộ | 1.850.000đ |
 | 416 | Rơ le nhiệt LS 40A | cái | 390.000đ |

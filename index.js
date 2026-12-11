@@ -200,9 +200,22 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua, nhanVie
     ],
   }));
   const tong = shown.reduce((s, it) => s + tien(it), 0);
-  const body = [
+  const logo = logoKenh(sieuThi);
+  const tieuDe = [
     txt("BÁO GIÁ VẬT TƯ", { size: "md", weight: "bold", color: "#1B5E20" }),
     txt("Ý Ngọc", { color: "#888888" }),
+  ];
+  const body = [
+    logo
+      ? {
+          type: "box",
+          layout: "horizontal",
+          contents: [
+            { type: "box", layout: "vertical", flex: 3, contents: tieuDe },
+            { type: "image", url: logo.url, flex: 2, size: "full", aspectRatio: logo.ratio, aspectMode: "fit", align: "end", gravity: "center" },
+          ],
+        }
+      : { type: "box", layout: "vertical", contents: tieuDe },
     ...(sieuThi ? [txt(`Siêu thị: ${sieuThi}`, { weight: "bold", color: "#1565C0", margin: "sm" })] : []),
     ...(nhanVien ? [txt(`Nhân viên: ${nhanVien}`, { weight: "bold", color: "#37474F", margin: "xs" })] : []),
     ...(noiDungSuaChua
@@ -240,12 +253,10 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua, nhanVie
     body.push({ type: "separator", margin: "md" });
     body.push(txt(loiNhan, { color: "#444444", margin: "md" }));
   }
-  const logo = logoKenh(sieuThi);
-  const hero = logo ? { type: "image", url: logo.url, size: "full", aspectRatio: logo.ratio, aspectMode: "fit" } : undefined;
   return {
     type: "flex",
     altText: hienTong ? `Báo giá Ý Ngọc: tổng ${vnd(tong)}` : "Báo giá Ý Ngọc",
-    contents: { type: "bubble", size: "mega", ...(hero ? { hero } : {}), body: { type: "box", layout: "vertical", contents: body } },
+    contents: { type: "bubble", size: "mega", body: { type: "box", layout: "vertical", contents: body } },
   };
 }
 
