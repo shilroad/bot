@@ -1,2 +1,3 @@
 # Dán link Google Sheets bảng giá vào dòng dưới (Sheet phải để "Bất kỳ ai có đường liên kết - Người xem").
 # Bot đọc lại giá mỗi 3 phút. Cột: Mã | Tên vật tư | Đơn vị | Đơn giá
+https://docs.google.com/spreadsheets/d/1YjXV2k1XL_b8JAa_GjM9fE4foUExdUc7afGqO7QTWgM/edit?gid=937962857#gid=937962857
