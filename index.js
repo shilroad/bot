@@ -94,6 +94,7 @@ const LOGO = [
   [/(^|[^\p{L}])BHX(?!\p{L})/u, "bhx.png", "260:67"],
   [/(^|[^\p{L}])TGD(?!\p{L})/u, "tgdd.png", "362:81"],
   [/(^|[^\p{L}])[ĐD]M(L|M|S\d*|SU)(?!\p{L})/u, "dmx.png", "319:72"],
+  [/(^|[^\p{L}])AAR(?!\p{L})/u, "topzone.png", "167:65"],
 ];
 function logoKenh(sieuThi) {
   if (!sieuThi || !SELF_URL) return null;
