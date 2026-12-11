@@ -180,7 +180,7 @@ const vnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")}đ`;
 const soLuongText = (q) => String(Math.round(q * 100) / 100).replace(".", ",");
 const txt = (text, opts = {}) => ({ type: "text", text: String(text) || " ", size: "xs", wrap: true, ...opts });
 
-function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua }) {
+function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua, nhanVien }) {
   const shown = items.slice(0, 40);
   const tien = (it) => (Number(it.soLuong) || 0) * (Number(it.donGia) || 0);
   const rows = shown.map((it, i) => ({
@@ -204,6 +204,7 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua }) {
     txt("BÁO GIÁ VẬT TƯ", { size: "md", weight: "bold", color: "#1B5E20" }),
     txt("Ý Ngọc", { color: "#888888" }),
     ...(sieuThi ? [txt(`Siêu thị: ${sieuThi}`, { weight: "bold", color: "#1565C0", margin: "sm" })] : []),
+    ...(nhanVien ? [txt(`Nhân viên: ${nhanVien}`, { weight: "bold", color: "#37474F", margin: "xs" })] : []),
     ...(noiDungSuaChua
       ? [{
           type: "box",
@@ -254,6 +255,27 @@ function buildMessages(data) {
   return [{ type: "text", text: (data.sieuThi ? `Siêu thị: ${data.sieuThi}\n${loi}` : loi).slice(0, 4900) }];
 }
 
+// Lấy tên LINE của người nhắn (nhớ lại để khỏi hỏi LINE nhiều lần)
+const tenNguoiNhan = new Map();
+async function layTen(src) {
+  if (!src.userId) return null;
+  const key = `${src.groupId ?? src.roomId ?? ""}:${src.userId}`;
+  if (tenNguoiNhan.has(key)) return tenNguoiNhan.get(key);
+  try {
+    const p = src.groupId
+      ? await line.getGroupMemberProfile(src.groupId, src.userId)
+      : src.roomId
+        ? await line.getRoomMemberProfile(src.roomId, src.userId)
+        : await line.getProfile(src.userId);
+    const ten = p?.displayName?.trim() || null;
+    tenNguoiNhan.set(key, ten);
+    return ten;
+  } catch (e) {
+    console.error("Không lấy được tên người nhắn:", e?.message ?? e);
+    return null;
+  }
+}
+
 async function handleEvent(event) {
   if (event.type !== "message" || event.message.type !== "text") return;
   const userId = event.source.userId ?? event.source.groupId ?? "anon";
@@ -274,9 +296,11 @@ async function handleEvent(event) {
   if (event.source.type === "user") {
     line.showLoadingAnimation({ chatId: userId, loadingSeconds: 30 }).catch(() => {});
   }
+  const tenPromise = layTen(event.source);
   let messages;
   try {
-    messages = buildMessages({ ...(await askGemini(userId, textChoGemini)), sieuThi });
+    const data = await askGemini(userId, textChoGemini);
+    messages = buildMessages({ ...data, sieuThi, nhanVien: await tenPromise });
   } catch (err) {
     messages = [{ type: "text", text: "Dạ xin lỗi, hệ thống đang bận. Anh/chị vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ." }];
   }
