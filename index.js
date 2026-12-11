@@ -54,7 +54,63 @@ Luôn trả về JSON đúng mẫu:
   Có thì chép gọn gàng, mỗi việc một dòng bắt đầu bằng "• ". Không chép tên món hàng, số lượng, mã/tên siêu thị. Nếu trong cuộc trò chuyện trước khách
   đã ghi nội dung sửa chữa cho cùng đơn này thì giữ lại. Không có thì để chuỗi rỗng.
 `;
-const SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
+// ===== Bảng giá: đọc từ Google Sheets (link trong file google-sheet.txt) =====
+// Mỗi 3 phút đọc lại. Đọc lỗi thì giữ bảng giá cũ; chưa đọc được lần nào thì dùng bang-gia.md.
+let bangGiaHienTai = BANG_GIA;
+let SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
+const SHEET_LINK = (() => {
+  try {
+    return readFileSync(new URL("./google-sheet.txt", import.meta.url), "utf8").split("\n").map((l) => l.trim()).find((l) => /docs\.google\.com\/spreadsheets\/d\//.test(l)) ?? "";
+  } catch { return ""; }
+})();
+function docCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function capNhatBangGia() {
+  const m = SHEET_LINK.match(/\/spreadsheets\/d\/([\w-]+)/);
+  if (!m) return;
+  const gid = SHEET_LINK.match(/[#&?]gid=(\d+)/)?.[1] ?? "0";
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${gid}`, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = docCsv(await res.text());
+    const dong = [];
+    for (const [ma, ten, donVi, gia] of rows.slice(1)) {
+      if (!ten?.trim()) continue;
+      const so = String(gia ?? "").replace(/\D/g, "");
+      const giaText = so ? `${Number(so).toLocaleString("vi-VN")}đ` : "chưa có giá";
+      dong.push(`| ${String(ma ?? "").trim() || dong.length + 1} | ${ten.trim()} | ${(donVi ?? "").trim() || "cái"} | ${giaText} |`);
+    }
+    if (dong.length < 10) throw new Error(`chỉ đọc được ${dong.length} dòng`);
+    const moi = `# BẢNG GIÁ VẬT TƯ Ý NGỌC\n\nĐơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn vị.\n\n| Mã | Tên vật tư | Đơn vị | Đơn giá |\n|---|---|---|---|\n${dong.join("\n")}\n`;
+    if (moi !== bangGiaHienTai) {
+      bangGiaHienTai = moi;
+      SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${moi}`;
+      console.log(`Đã cập nhật bảng giá từ Google Sheets: ${dong.length} món`);
+    }
+  } catch (e) {
+    console.error("Không đọc được Google Sheets, dùng bảng giá cũ:", e?.message ?? e);
+  }
+}
+if (SHEET_LINK) {
+  capNhatBangGia();
+  setInterval(capNhatBangGia, 3 * 60 * 1000);
+}
 
 const SCHEMA = {
   type: "object",
