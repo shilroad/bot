@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { renderPhieu } from "./phieu.js";
+import { docBangGia, taoChiMuc, goiYChoTinNhan, vanBanGoiY } from "./tim-hang.js";
 import { messagingApi, middleware } from "@line/bot-sdk";
 import { GoogleGenAI } from "@google/genai";
 
@@ -45,6 +46,13 @@ Luôn trả về JSON đúng mẫu:
   thì ghiChu = "chống dột"). Chép đúng ý khách, gọn gàng. Món nào khách không ghi thì ghiChu = "".
   Khách không nói số lượng thì soLuong = 1. Khách hỏi theo cuộn dây thì đổi ra mét (1 cuộn = 100 mét).
   Nếu chỉ chào hỏi, hỏi chung, hoặc món không có trong bảng giá thì để items rỗng.
+  TÌM MÓN THÔNG MINH: khách thường ghi tắt, không dấu, sai chính tả, đảo thứ tự từ, ghi kích thước khác đơn vị
+  (vd "box 200/200" = "Hộp box 20x20cm", "phich duc" = "Phích đực", "cb tep doi 32a ls" = "CB tép đôi 32a LS").
+  Hiểu theo NGHĨA, không cần khớp chữ. Tin nhắn có thể kèm khối "[Gợi ý tự động ...]" liệt kê các món gần giống
+  cho từng dòng: hãy dùng nó để chọn đúng món. Chỉ báo "chưa có giá" khi thật sự không có món nào cùng loại.
+  Nếu một dòng khớp rõ ràng 1 món thì lấy món đó. Nếu có 2-3 món đều hợp lý mà không đoán được (vd khác hãng,
+  khác cỡ), vẫn báo món hợp lý nhất vào items và trong loiNhan hỏi lại khách ngắn gọn có phải món đó không,
+  kèm tên món còn lại để khách chọn.
 - "hienTong": true nếu các món là đơn hàng khách muốn mua (cộng tổng). false nếu đó là các lựa chọn
   khác nhau để khách chọn (ví dụ CB 32A của LS và Pana), khi đó không cộng tổng.
 - "loiNhan": lời nhắn ngắn gọn 1-3 câu cho khách. KHÔNG liệt kê lại tên món và giá trong loiNhan,
@@ -57,6 +65,7 @@ Luôn trả về JSON đúng mẫu:
 // ===== Bảng giá: đọc từ Google Sheets (link trong file google-sheet.txt) =====
 // Mỗi 3 phút đọc lại. Đọc lỗi thì giữ bảng giá cũ; chưa đọc được lần nào thì dùng bang-gia.md.
 let bangGiaHienTai = BANG_GIA;
+let chiMucHang = taoChiMuc(docBangGia(BANG_GIA));
 let SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
 const SHEET_LINK = (() => {
   try {
@@ -100,6 +109,7 @@ async function capNhatBangGia() {
     const moi = `# BẢNG GIÁ VẬT TƯ Ý NGỌC\n\nĐơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn vị.\n\n| Mã | Tên vật tư | Đơn vị | Đơn giá |\n|---|---|---|---|\n${dong.join("\n")}\n`;
     if (moi !== bangGiaHienTai) {
       bangGiaHienTai = moi;
+      chiMucHang = taoChiMuc(docBangGia(moi));
       SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${moi}`;
       console.log(`Đã cập nhật bảng giá từ Google Sheets: ${dong.length} món`);
     }
@@ -228,10 +238,13 @@ async function generate(contents) {
 
 async function askGemini(userId, text) {
   const turns = history.get(userId) ?? [];
+  // Gợi ý món gần đúng chỉ gửi kèm lần hỏi này, không lưu vào lịch sử cho gọn
+  let goiY = "";
+  try { goiY = vanBanGoiY(goiYChoTinNhan(chiMucHang, text)); } catch (e) { console.error("Lỗi tìm món:", e?.message ?? e); }
   turns.push({ role: "user", parts: [{ text }] });
   let data;
   try {
-    data = await generate(turns);
+    data = await generate(goiY ? [...turns.slice(0, -1), { role: "user", parts: [{ text: `${text}\n\n${goiY}` }] }] : turns);
   } catch (err) {
     turns.pop(); // bỏ câu hỏi lỗi khỏi lịch sử
     throw err;
