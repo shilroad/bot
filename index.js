@@ -13,6 +13,7 @@ const {
   GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.1-flash-lite,gemini-3.8-flash",
   PORT = 3000,
 } = process.env;
+const SELF_URL = process.env.RENDER_EXTERNAL_URL;
 
 for (const [k, v] of Object.entries({ LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, GEMINI_API_KEY })) {
   if (!v) {
@@ -79,6 +80,25 @@ function timSieuThi(text) {
     if (/^[.,]\d/.test(sau)) continue; // số thập phân
     if (coTuKhoa || chiCoSo || (ma.length >= 4 && !DON_VI.test(sau))) return SIEU_THI.get(ma);
   }
+  // Không có mã số nhưng có tên kiểu "AK_KHH_NTR - 106 Nguyễn Trãi"
+  const m = text.match(/(?<![\p{L}\d])(AK1?|AVK|BHX|TGD|AAR|[ĐD]M[A-Z0-9]*|[ĐD]CN)_[A-Z0-9_]+\s*[-–]\s*[^\n:,;]+/iu);
+  if (!m) return null;
+  // Cắt phần khách hỏi hàng phía sau tên siêu thị (vd "... báo giá 2 ổ cắm")
+  return m[0].split(/\s+(?=(báo giá|bao gia|cho em|cho mình|lấy|lay|gửi|gui|cần|can|mua|đặt|dat)(?!\p{L}))/iu)[0].trim();
+}
+
+// Logo theo kênh, nhận ra từ mã kênh trong tên siêu thị (vd "9829-AK_KHH_DKH - ...")
+const LOGO = [
+  [/(^|[^\p{L}])AVK(?!\p{L})/u, "avakids.png", "290:72"],
+  [/(^|[^\p{L}])AK1?(?!\p{L})/u, "ankhang.png", "256:75"],
+  [/(^|[^\p{L}])BHX(?!\p{L})/u, "bhx.png", "260:67"],
+  [/(^|[^\p{L}])TGD(?!\p{L})/u, "tgdd.png", "362:81"],
+  [/(^|[^\p{L}])[ĐD]M(L|M|S\d*|SU)(?!\p{L})/u, "dmx.png", "319:72"],
+];
+function logoKenh(sieuThi) {
+  if (!sieuThi || !SELF_URL) return null;
+  const kenh = sieuThi.replace(/^\s*\d+\s*[-–]?\s*/, "").toUpperCase();
+  for (const [re, file, ratio] of LOGO) if (re.test(kenh.split(/\s[-–]\s/)[0])) return { url: `${SELF_URL}/logo/${file}`, ratio };
   return null;
 }
 const sieuThiCuaKhach = new Map(); // nhớ siêu thị khách đã nhập gần nhất
@@ -196,10 +216,12 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi }) {
     body.push({ type: "separator", margin: "md" });
     body.push(txt(loiNhan, { color: "#444444", margin: "md" }));
   }
+  const logo = logoKenh(sieuThi);
+  const hero = logo ? { type: "image", url: logo.url, size: "full", aspectRatio: logo.ratio, aspectMode: "fit" } : undefined;
   return {
     type: "flex",
     altText: hienTong ? `Báo giá Ý Ngọc: tổng ${vnd(tong)}` : "Báo giá Ý Ngọc",
-    contents: { type: "bubble", size: "mega", body: { type: "box", layout: "vertical", contents: body } },
+    contents: { type: "bubble", size: "mega", ...(hero ? { hero } : {}), body: { type: "box", layout: "vertical", contents: body } },
   };
 }
 
@@ -239,6 +261,7 @@ async function handleEvent(event) {
 }
 
 const app = express();
+app.use("/logo", express.static(new URL("./logo", import.meta.url).pathname, { maxAge: "7d" }));
 app.get("/", (_req, res) => res.send("Bot đang chạy"));
 app.post("/webhook", middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, res) => {
   res.sendStatus(200); // trả lời LINE ngay, xử lý sau
@@ -255,7 +278,6 @@ app.listen(PORT, () => console.log(`Bot chạy ở cổng ${PORT}, model ${MODEL
 
 // Render free tắt máy sau 15 phút không có truy cập, khách nhắn lúc đó sẽ bị mất tin.
 // Tự gọi địa chỉ công khai của mình mỗi 10 phút để máy luôn thức.
-const SELF_URL = process.env.RENDER_EXTERNAL_URL;
 if (SELF_URL) {
   setInterval(() => {
     fetch(SELF_URL, { signal: AbortSignal.timeout(30000) }).catch((e) => console.error("Tự ping lỗi:", e?.message ?? e));
