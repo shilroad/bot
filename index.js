@@ -43,6 +43,10 @@ Luôn trả về JSON đúng mẫu:
   khác nhau để khách chọn (ví dụ CB 32A của LS và Pana), khi đó không cộng tổng.
 - "loiNhan": lời nhắn ngắn gọn 1-3 câu cho khách. KHÔNG liệt kê lại tên món và giá trong loiNhan,
   vì bảng giá đã hiện đủ. Dùng loiNhan để chào, hỏi lại, xin thông tin đặt hàng, hoặc báo món không có.
+- "noiDungSuaChua": nếu khách có ghi nội dung sửa chữa / hạng mục công việc (vd "sửa ổ cắm quầy thu ngân",
+  "thay đèn kho", "đi lại dây điện phòng máy") thì chép lại gọn gàng, đúng ý khách, mỗi việc một dòng
+  bắt đầu bằng "• ". Không chép tên món hàng, số lượng, mã/tên siêu thị. Nếu trong cuộc trò chuyện trước khách
+  đã ghi nội dung sửa chữa cho cùng đơn này thì giữ lại. Không có thì để chuỗi rỗng.
 `;
 const SYSTEM_PROMPT = `${LOI_DAN}\n${DINH_DANG}\n===== BẢNG GIÁ =====\n${BANG_GIA}`;
 
@@ -51,6 +55,7 @@ const SCHEMA = {
   properties: {
     loiNhan: { type: "string" },
     hienTong: { type: "boolean" },
+    noiDungSuaChua: { type: "string" },
     items: {
       type: "array",
       items: {
@@ -142,6 +147,7 @@ async function generate(contents) {
         return {
           loiNhan: String(data.loiNhan ?? "").trim(),
           hienTong: Boolean(data.hienTong),
+          noiDungSuaChua: String(data.noiDungSuaChua ?? "").trim().slice(0, 600),
           items: Array.isArray(data.items) ? data.items.filter((i) => i && i.ten) : [],
         };
       } catch (err) {
@@ -174,7 +180,7 @@ const vnd = (n) => `${Math.round(Number(n) || 0).toLocaleString("vi-VN")}đ`;
 const soLuongText = (q) => String(Math.round(q * 100) / 100).replace(".", ",");
 const txt = (text, opts = {}) => ({ type: "text", text: String(text) || " ", size: "xs", wrap: true, ...opts });
 
-function buildQuote({ items, hienTong, loiNhan, sieuThi }) {
+function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua }) {
   const shown = items.slice(0, 40);
   const tien = (it) => (Number(it.soLuong) || 0) * (Number(it.donGia) || 0);
   const rows = shown.map((it, i) => ({
@@ -198,6 +204,22 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi }) {
     txt("BÁO GIÁ VẬT TƯ", { size: "md", weight: "bold", color: "#1B5E20" }),
     txt("Ý Ngọc", { color: "#888888" }),
     ...(sieuThi ? [txt(`Siêu thị: ${sieuThi}`, { weight: "bold", color: "#1565C0", margin: "sm" })] : []),
+    ...(noiDungSuaChua
+      ? [{
+          type: "box",
+          layout: "vertical",
+          margin: "md",
+          paddingAll: "10px",
+          cornerRadius: "8px",
+          backgroundColor: "#FFF8E1",
+          borderColor: "#FFB300",
+          borderWidth: "1px",
+          contents: [
+            txt("🔧 NỘI DUNG SỬA CHỮA", { weight: "bold", color: "#E65100" }),
+            txt(noiDungSuaChua, { color: "#4E342E", margin: "sm" }),
+          ],
+        }]
+      : []),
     { type: "separator", margin: "md" },
     ...rows,
   ];
