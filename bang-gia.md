@@ -10,7 +10,7 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 4 | Bánh xe 100 (Standy) | cái | 90.000đ |
 | 5 | Bánh xe đồng cửa lùa | cái | 20.000đ |
 | 6 | Bánh xe standy | cái | 30.000đ |
-| 7 | Băng keo 2 mặt 2,4p | cuộn | 18.700đ |
+| 7 | Băng keo 2 mặt 2,4p (keo 3M) | cuộn | 18.700đ |
 | 8 | Băng keo chống dột 1 tấc | cuộn | 60.000đ |
 | 9 | Băng keo điện nano loại lớn | cuộn | 7.700đ |
 | 10 | Băng keo lụa | cuộn | 5.000đ |
