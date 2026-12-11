@@ -2,6 +2,9 @@
 // Các khóa bí mật đọc từ biến môi trường, KHÔNG ghi thẳng vào mã.
 import express from "express";
 import { readFileSync } from "node:fs";
+import { createHmac, randomBytes } from "node:crypto";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { renderPhieu } from "./phieu.js";
 import { messagingApi, middleware } from "@line/bot-sdk";
 import { GoogleGenAI } from "@google/genai";
 
@@ -108,7 +111,10 @@ const LOGO = [
 function logoKenh(sieuThi) {
   if (!sieuThi || !SELF_URL) return null;
   const kenh = sieuThi.replace(/^\s*\d+\s*[-–]?\s*/, "").toUpperCase();
-  for (const [re, file, ratio] of LOGO) if (re.test(kenh.split(/\s[-–]\s/)[0])) return { url: `${SELF_URL}/logo/${file}`, ratio };
+  for (const [re, file, ratio] of LOGO) if (re.test(kenh.split(/\s[-–]\s/)[0])) {
+    const [ratioW, ratioH] = ratio.split(":").map(Number);
+    return { url: `${SELF_URL}/logo/${file}`, ratio, file, ratioW, ratioH };
+  }
   return null;
 }
 const sieuThiCuaKhach = new Map(); // nhớ siêu thị khách đã nhập gần nhất
@@ -267,7 +273,55 @@ function buildQuote({ items, hienTong, loiNhan, sieuThi, noiDungSuaChua, nhanVie
   };
 }
 
-function buildMessages(data) {
+// ===== Phiếu báo giá dạng ảnh =====
+// Link ảnh chứa sẵn nội dung phiếu (nén + ký), nên máy chủ khởi động lại vẫn vẽ lại được.
+const kyTen = (s) => createHmac("sha256", LINE_CHANNEL_SECRET).update(s).digest("base64url").slice(0, 16);
+const phieuNho = new Map(); // phiếu quá dài để nhét vào link: giữ trong bộ nhớ
+const anhCache = new Map(); // ảnh đã vẽ gần đây
+function nhoAnh(token, png) {
+  anhCache.set(token, png);
+  if (anhCache.size > 60) anhCache.delete(anhCache.keys().next().value);
+}
+function taoToken(data) {
+  const goi = {
+    i: data.items.slice(0, 40).map((it) => [it.ten, it.donVi, it.soLuong, it.donGia, it.ghiChu || ""]),
+    t: data.hienTong ? 1 : 0, l: data.loiNhan || "", s: data.sieuThi || "", n: data.noiDungSuaChua || "", v: data.nhanVien || "",
+  };
+  const z = deflateRawSync(Buffer.from(JSON.stringify(goi))).toString("base64url");
+  if (z.length <= 1500) return `z${z}.${kyTen(z)}`;
+  const id = randomBytes(9).toString("base64url");
+  phieuNho.set(id, goi);
+  if (phieuNho.size > 500) phieuNho.delete(phieuNho.keys().next().value);
+  return `m${id}`;
+}
+function docToken(token) {
+  let goi;
+  if (token.startsWith("z")) {
+    const [z, sig] = token.slice(1).split(".");
+    if (!z || sig !== kyTen(z)) return null;
+    goi = JSON.parse(inflateRawSync(Buffer.from(z, "base64url")).toString());
+  } else if (token.startsWith("m")) {
+    goi = phieuNho.get(token.slice(1));
+  }
+  if (!goi) return null;
+  return {
+    items: goi.i.map(([ten, donVi, soLuong, donGia, ghiChu]) => ({ ten, donVi, soLuong, donGia, ghiChu })),
+    hienTong: Boolean(goi.t), loiNhan: goi.l, sieuThi: goi.s || null, noiDungSuaChua: goi.n, nhanVien: goi.v || null,
+  };
+}
+const veAnh = (data) => renderPhieu({ ...data, logo: logoKenh(data.sieuThi) });
+
+async function buildMessages(data) {
+  if (data.items.length && SELF_URL) {
+    try {
+      const token = taoToken(data);
+      nhoAnh(token, await veAnh(data)); // vẽ sẵn: lỗi thì quay về phiếu thường
+      const url = `${SELF_URL}/phieu/${token}.png`;
+      return [{ type: "image", originalContentUrl: url, previewImageUrl: url }];
+    } catch (e) {
+      console.error("Lỗi vẽ phiếu ảnh:", e?.message ?? e);
+    }
+  }
   if (data.items.length) return [buildQuote(data)];
   const loi = data.loiNhan || "Dạ, Ý Ngọc sẽ phản hồi anh/chị sớm nhất ạ.";
   return [{ type: "text", text: (data.sieuThi ? `Siêu thị: ${data.sieuThi}\n${loi}` : loi).slice(0, 4900) }];
@@ -318,7 +372,7 @@ async function handleEvent(event) {
   let messages;
   try {
     const data = await askGemini(userId, textChoGemini);
-    messages = buildMessages({ ...data, sieuThi, nhanVien: await tenPromise });
+    messages = await buildMessages({ ...data, sieuThi, nhanVien: await tenPromise });
   } catch (err) {
     messages = [{ type: "text", text: "Dạ xin lỗi, hệ thống đang bận. Anh/chị vui lòng nhắn lại sau ít phút hoặc để lại số điện thoại để Ý Ngọc liên hệ ạ." }];
   }
@@ -328,6 +382,22 @@ async function handleEvent(event) {
 const app = express();
 app.use("/logo", express.static(new URL("./logo", import.meta.url).pathname, { maxAge: "7d" }));
 app.get("/", (_req, res) => res.send("Bot đang chạy"));
+app.get("/phieu/:token.png", async (req, res) => {
+  try {
+    const token = req.params.token;
+    let png = anhCache.get(token);
+    if (!png) {
+      const data = docToken(token);
+      if (!data) return res.sendStatus(404);
+      png = await veAnh(data);
+      nhoAnh(token, png);
+    }
+    res.set({ "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" }).send(png);
+  } catch (e) {
+    console.error("Lỗi trả ảnh phiếu:", e?.message ?? e);
+    res.sendStatus(500);
+  }
+});
 app.post("/webhook", middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, res) => {
   res.sendStatus(200); // trả lời LINE ngay, xử lý sau
   for (const ev of req.body.events ?? []) {
