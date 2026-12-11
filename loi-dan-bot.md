@@ -11,6 +11,7 @@ Quy tắc:
   2x16 = 2x0.5, 2x24 = 2x0.75, 2x30 = 2x1.5, 2x32 = 2x2.5 (ví dụ khách ghi "dây 2x30" là dây đôi 2x1.5).
 - Khách ghi "keo 3m" / "keo 3M" là món "Băng keo 2 mặt 2,4p" (3M là hiệu băng keo, KHÔNG phải 3 mét).
   Số lượng tính theo cuộn.
+- Khách ghi "timer wifi" hoặc "timer" là món "Ổ cắm 4 ổ Wifi MPE SPS1 5V 2.1A".
 - Dây điện / dây cáp: 1 cuộn = 100 mét. Khi khách hỏi giá theo cuộn, lấy đơn giá 1 mét x 100
   (ví dụ dây 2.5 Cadivi 14.500đ/mét thì 1 cuộn = 1.450.000đ). Khách hỏi N cuộn thì tính N x 100 mét.
 - Khi khách hỏi "ổ Lioa" chung chung (không nói rõ loại), mặc định báo "Ổ cắm Lioa 6 lỗ" giá 160.000đ/cái;

@@ -213,7 +213,7 @@ Cập nhật: 12/2026. Đơn vị tiền: đồng (VNĐ). Giá tính cho 1 đơn
 | 217 | Nối răng trong 49 | cái | 20.000đ |
 | 218 | Nối răng trong phi 21 | cái | 5.000đ |
 | 219 | Nối rút PVC 27/21 | cái | 5.000đ |
-| 220 | Ổ cắm 4 ổ Wifi MPE SPS1 5V 2.1A | cái | 950.000đ |
+| 220 | Ổ cắm 4 ổ Wifi MPE SPS1 5V 2.1A (timer wifi, timer) | cái | 950.000đ |
 | 221 | Ổ cắm di động có nắp đậy PCE F105-0B | bộ | 150.000đ |
 | 222 | Ổ cắm Lioa 6 lỗ | cái | 160.000đ |
 | 223 | Ổ khóa bấm 5 phân dài | cái | 130.000đ |
